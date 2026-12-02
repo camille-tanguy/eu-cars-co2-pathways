@@ -1,0 +1,51 @@
+# Every assumption of the analysis in one place. main.py reads this file.
+# To add a scenario, copy one of the blocks under `scenarios` and change its inputs.
+
+seed: 42
+n_draws: 5000
+
+years:
+  history_start: 2021   # first WLTP-only year: trends are fitted on history_start..base
+  base: 2025            # last observed year, start of the projection
+  target: 2030          # year of the EV-share assumption that defines each scenario
+  end: 2035             # end of the projection, also the year of the IEA projections
+  market_range: [2019, 2025]   # smallest / largest market over these years gives the EV-share spread
+
+eu27: [AT, BE, BG, HR, CY, CZ, DK, EE, FI, FR, DE, GR, IE, IT, LV, LT, LU, MT, NL, PL, PT, RO, SK, SI, ES, SE, HU]
+
+paths:
+  eea: data/eea/eea_summary.csv
+  iea: data/iea/iea_ev_cars.csv
+  iea_report: data/iea/iea_report_figures.csv
+  targets: data/eu/eu_targets.csv
+  results: results
+
+# Combustion-car CO2 (petrol, diesel, LPG, CNG... and regular hybrids) is the same in every scenario:
+# linear trend over history_start..base with its prediction interval.
+# PHEV CO2 stays at its base-year value.
+#
+# Each scenario sets:
+#   ev_share: how the target-year EV share (BEV + PHEV) is drawn
+#     method: trend       -> linear trend over history_start..base, Student-t prediction interval
+#     method: iea_volume  -> IEA EV sales (million) / market size: Triangular(vol/max, vol/base, vol/min)
+#     method: scurve      -> logit-linear from base share to `share_end` in `years.end`, read at target year,
+#                            spread with the same market-size trick
+#   phev_part: PHEV part of EV sales
+#     method: constant    -> stays at its base-year value
+#     method: iea         -> straight line from base value to the IEA Europe projection in years.end
+scenarios:
+  slow:
+    label: Slow (2021-25 pace)
+    color: "#2a78d6"
+    ev_share: {method: trend}
+    phev_part: {method: constant}
+  steps:
+    label: IEA STEPS
+    color: "#eb6834"
+    ev_share: {method: iea_volume, iea_scenario: STEPS, metric: ev_car_sales}
+    phev_part: {method: iea, iea_category: Projection-STEPS}
+  cps:
+    label: IEA CPS
+    color: "#1baf7a"
+    ev_share: {method: scurve, share_end: 0.99}
+    phev_part: {method: iea, iea_category: Projection-CPS}

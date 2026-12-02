@@ -1,0 +1,37 @@
+{
+  "run_at": "2026-12-02T13:47:28+00:00",
+  "git_commit": "f494f28f6ad4fa51bf3fb119340b7dcf08c9d394",
+  "git_dirty": true,
+  "python": "3.13.3",
+  "packages": {
+    "numpy": "2.2.6",
+    "pandas": "2.3.3",
+    "scipy": "1.18.1",
+    "matplotlib": "3.10.3",
+    "yaml": "6.0.3"
+  },
+  "config": "config.yaml",
+  "config_sha256": "bb41f0b67367fd8354fe147b8264fbd096c8bb3fd30fabd74df20f05d5b0ecb3",
+  "seed": 42,
+  "n_draws": 5000,
+  "inputs_sha256": {
+    "eea": "d527eadbe7a04c7f11686b6243b514644a8f97789a5f6000d9c7b9c3de8bfe1b",
+    "iea": "dcd69b4d09862c41e1ad8df880453a31bf262aeb8303c68f50929c60a7164c2a",
+    "iea_report": "0dec8748e7fa2df539f820c85bd0f9f6cd1a0e8c2cdcc2dcfb77de024adbd29e",
+    "targets": "9c6e4c544b0e11c7fed8d301559bd377b711319161aaeef50eb3efb6cac184a6"
+  },
+  "outputs": [
+    "figures/fig_decomposition.png",
+    "figures/fig_powertrain_shares.png",
+    "figures/fig_uncertainty.png",
+    "run_info.json",
+    "tables/co2_paths.csv",
+    "tables/decomposition.csv",
+    "tables/drivers_observed.csv",
+    "tables/gaps.csv",
+    "tables/observed_co2.csv",
+    "tables/powertrain_shares.csv",
+    "tables/required_levers.csv",
+    "tables/scenario_inputs.csv"
+  ]
+}
