@@ -10,14 +10,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
           cache: pip
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
-      - name: Run existing and audit regression tests
-        run: python -m pytest -q
+      - name: Run full test suite (warnings visible)
+        run: python -m pytest -q -ra
       - name: Reproduce tables and figures from tracked inputs
         run: python main.py
       - name: Verify essential outputs exist
@@ -36,16 +36,30 @@ jobs:
           PY
       - name: Generate the eight-slide business presentation
         run: |
-          python -m pip install python-pptx==1.0.2
           python presentation/build_slides.py
           python - <<'PY'
           from pptx import Presentation
           deck = Presentation("presentation/eu_cars_business.pptx")
           assert len(deck.slides) == 8
-          print("Validated 8-slide deck")
+          texts = [' '.join(shape.text for shape in slide.shapes if shape.has_text_frame) for slide in deck.slides]
+          assert all(text.strip() for text in texts), 'An empty slide exists'
+          for slide_idx in (4, 5, 6):
+              assert any(shape.shape_type == 13 for shape in deck.slides[slide_idx].shapes), f'Slide {slide_idx+1}: missing figure'
+          print("Validated 8-slide deck with nonempty text and embedded figures")
+          PY
+      - name: Inspect scientific paper length and parsability
+        run: |
+          python -m pip install pypdf==6.5.0
+          python - <<'PY'
+          from pypdf import PdfReader
+          reader = PdfReader('paper/main.pdf')
+          count = len(reader.pages)
+          print(f'Scientific paper: {count} pages')
+          assert 1 <= count <= 5, f'Professor permits max 5 pages, found {count}'
+          assert sum(len((page.extract_text() or '').strip()) for page in reader.pages) > 4000
           PY
       - name: Upload business presentation
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: business-presentation
           path: presentation/eu_cars_business.pptx
