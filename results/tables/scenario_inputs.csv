@@ -1,4 +1,4 @@
 scenario,label,ev_share_2030_distribution,ev_share_2030_mode,ev_share_source,phev_part_2025,phev_part_2035,phev_part_source,co2_comb_2030_distribution,co2_phev
-slow,Slow (2021-25 pace),0.350 + 0.055 * t(3),0.3495289291609388,EEA EV share trend,0.35905751008050757,0.35905751008050757,constant,125.54 + 1.87 * t(3),32.01422225348712
+slow,Slow (2021-25 pace),0.350 + 0.055 * t(3),0.34952892916093886,EEA EV share trend,0.35905751008050757,0.35905751008050757,constant,125.54 + 1.87 * t(3),32.01422225348712
 steps,IEA STEPS,"Triangular(0.537, 0.658, 0.754)",0.6578505916050371,IEA GEVO 2026: 7M EU EV sales in 2030 / EEA market size,0.35905751008050757,0.04214285714285714,IEA Europe Projection-STEPS,125.54 + 1.87 * t(3),32.01422225348712
 cps,IEA CPS,"Triangular(0.702, 0.860, 0.985)",0.8598267573072708,S-curve from EEA 2025 share to 99% in 2035 (IEA: 'nearly 100%'),0.35905751008050757,0.006666666666666667,IEA Europe Projection-CPS,125.54 + 1.87 * t(3),32.01422225348712
