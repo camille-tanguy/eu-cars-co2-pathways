@@ -45,11 +45,12 @@ def textbox(slide, text, x, y, w, h, size=20, color=DARK, bold=False, align=None
     tf.margin_top = Inches(0.04)
     for i, line in enumerate(text.split("\n")):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-        p.text = line
-        p.font.name = "Aptos"
-        p.font.size = Pt(size)
-        p.font.bold = bold
-        p.font.color.rgb = color
+        run = p.add_run()
+        run.text = line
+        run.font.name = "Aptos"
+        run.font.size = Pt(size)
+        run.font.bold = bold
+        run.font.color.rgb = color
         p.space_after = Pt(11)
         if align is not None:
             p.alignment = align
