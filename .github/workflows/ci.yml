@@ -34,9 +34,25 @@ jobs:
               assert path.is_file() and path.stat().st_size > 0, file
           print('Essential outputs generated successfully')
           PY
+      - name: Generate the eight-slide business presentation
+        run: |
+          python -m pip install python-pptx==1.0.2
+          python presentation/build_slides.py
+          python - <<'PY'
+          from pptx import Presentation
+          deck = Presentation("presentation/eu_cars_business.pptx")
+          assert len(deck.slides) == 8
+          print("Validated 8-slide deck")
+          PY
+      - name: Upload business presentation
+        uses: actions/upload-artifact@v4
+        with:
+          name: business-presentation
+          path: presentation/eu_cars_business.pptx
+          retention-days: 30
       - name: Upload reproduced analytical outputs
         uses: actions/upload-artifact@v4
         with:
           name: reproduced-results
           path: results/
-          retention-days: 7
+          retention-days: 30
