@@ -75,3 +75,31 @@ def test_baseline_scenarios_unchanged():
     assert set(cfg["scenarios"]) == {"slow", "steps", "cps"}
     assert cfg["n_draws"] == 5000
     assert cfg["sensitivity"]["variants"]["phev_freeze_half"]["phev_80km_share"] == 0.5
+
+def test_monte_carlo_reproducibility_and_conditional_effects():
+    """Fixed-seed simulations repeat exactly, and draft eligibility ends in 2029."""
+    from pathlib import Path
+    cfg = yaml.safe_load(Path("config.yaml").read_text())
+    root = Path.cwd()
+    cfg["paths"] = {k: root / v for k, v in cfg["paths"].items()}
+    cfg["n_draws"] = 250
+    drv = dp.drivers(dp.load_eea(cfg["paths"]["eea"], cfg["eu27"]))
+    baseline_a, _, years = scenarios.build(cfg, drv, only=["steps"])
+    baseline_b, _, _ = scenarios.build(cfg, drv, only=["steps"])
+    assert np.array_equal(baseline_a["steps"]["co2"], baseline_b["steps"]["co2"])
+    steps = cfg["sensitivity"]["variants"]["phev_new_rules"]
+    half = cfg["sensitivity"]["variants"]["phev_freeze_half"]
+    full = cfg["sensitivity"]["variants"]["phev_freeze_all"]
+    no_exempt, _, _ = scenarios.build(cfg, drv, only=["steps"], variant=steps)
+    freeze_half, _, _ = scenarios.build(cfg, drv, only=["steps"], variant=half)
+    freeze_all, _, _ = scenarios.build(cfg, drv, only=["steps"], variant=full)
+    index_2028 = list(years).index(2028)
+    index_2030 = list(years).index(2030)
+    assert np.all(freeze_all["steps"]["co2"][:, index_2028]
+                  <= freeze_half["steps"]["co2"][:, index_2028])
+    assert np.all(freeze_half["steps"]["co2"][:, index_2028]
+                  <= no_exempt["steps"]["co2"][:, index_2028])
+    assert np.array_equal(freeze_half["steps"]["co2"][:, index_2030],
+                          no_exempt["steps"]["co2"][:, index_2030])
+    assert np.array_equal(freeze_all["steps"]["co2"][:, index_2030],
+                          no_exempt["steps"]["co2"][:, index_2030])
