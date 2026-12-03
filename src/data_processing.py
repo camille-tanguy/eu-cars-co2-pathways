@@ -14,9 +14,12 @@ def load_eea(path, eu27):
     eea = pd.read_csv(path)
     eea = eea[eea.country.isin(eu27)].copy()   # targets are EU only: drop NO, IS, GB
     ft = eea.ft.fillna("").str.lower().str.strip()
+    fm = eea.fm.fillna("").str.upper().str.strip()
+    # Pure electric/hydrogen remains zero-emission; otherwise fuel mode H
+    # identifies a regular (non-plug-in) hybrid even if the fuel label is mixed.
     eea["powertrain"] = np.select(
-        [ft.isin(["electric", "hydrogen"]), ft.str.contains("electric"), eea.fm.eq("H")],
-        ["BEV", "PHEV", "HEV"], "ICE")   # HEV only flagged from 2019, before that it's inside ICE
+        [ft.isin(["electric", "hydrogen"]), fm.eq("H"), ft.str.contains("electric", regex=False)],
+        ["BEV", "HEV", "PHEV"], "ICE")   # HEV flagged only from 2019
     # the model has three groups: regular hybrids count as combustion cars
     eea["group"] = eea.powertrain.replace({"HEV": "COMB", "ICE": "COMB"})
     return eea
