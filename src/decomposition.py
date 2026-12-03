@@ -25,17 +25,23 @@ LEVER = {"ev_share": "electrification", "phev_part": "electrification",
          "co2_comb": "combustion efficiency", "co2_phev": "PHEV efficiency"}
 
 
-def shapley(start, end):
-    """Contribution of each factor to mix_co2(end) - mix_co2(start). start/end: {factor: array or scalar}."""
-    k = len(FACTORS)
+def _mix(x):
+    return mix_co2(x["ev_share"], x["phev_part"], x["co2_phev"], x["co2_comb"])
+
+
+def shapley(start, end, fn=_mix, factors=FACTORS):
+    """Contribution of each factor to fn(end) - fn(start). start/end: {factor: array or scalar}.
+
+    fn takes a dict of factor values; by default it is the mix identity over FACTORS.
+    """
+    k = len(factors)
 
     def value(switched):
-        x = {f: end[f] if f in switched else start[f] for f in FACTORS}
-        return mix_co2(x["ev_share"], x["phev_part"], x["co2_phev"], x["co2_comb"])
+        return fn({f: end[f] if f in switched else start[f] for f in factors})
 
     out = {}
-    for f in FACTORS:
-        others = [g for g in FACTORS if g != f]
+    for f in factors:
+        others = [g for g in factors if g != f]
         phi = 0
         for r in range(k):
             w = factorial(r) * factorial(k - r - 1) / factorial(k)
@@ -138,4 +144,33 @@ def required_levers(sims, years, targets, base_year, comb_trend_slope, to_years)
                     if ok_cc.mean() >= 0.5 else np.nan,
                     "trend_comb_cut_per_year": comb_trend_slope,
                 })
+    return pd.DataFrame(rows)
+
+
+def combustion_drivers(profile, start_year, end_year):
+    """Why combustion-car CO2 changed between two years, split two ways (each split is an exact Shapley split).
+
+    weight:  CO2 = mass x CO2 per kg -> heavier cars vs more efficient per kg.
+    hybrids: CO2 = h * c_hev + (1 - h) * c_ice -> more regular hybrids vs cleaner ICE vs cleaner hybrids.
+    """
+    a, b = profile.loc[start_year], profile.loc[end_year]
+    rows = []
+    splits = {
+        "weight": ({"mass_kg": "Heavier or lighter cars (mass)", "co2_per_kg": "CO2 per kg (efficiency)"},
+                   lambda x: x["mass_kg"] * x["co2_per_kg"],
+                   lambda r: {"mass_kg": r.mass_kg, "co2_per_kg": r.co2_per_100kg / 100}),
+        "hybrids": ({"hev_share": "More regular hybrids (share)", "co2_ice": "Cleaner petrol/diesel cars",
+                     "co2_hev": "Cleaner regular hybrids"},
+                    lambda x: x["hev_share"] * x["co2_hev"] + (1 - x["hev_share"]) * x["co2_ice"],
+                    lambda r: {"hev_share": r.hev_share, "co2_ice": r.co2_ice, "co2_hev": r.co2_hev}),
+    }
+    for split, (labels, fn, values) in splits.items():
+        s, e = values(a), values(b)
+        c = shapley(s, e, fn=fn, factors=list(labels))
+        total = fn(e) - fn(s)
+        for f, label in labels.items():
+            rows.append({"split": split, "from_year": start_year, "to_year": end_year, "factor": f, "label": label,
+                         "start": s[f], "end": e[f], "contribution": float(c[f]),
+                         "share_of_change": float(c[f]) / total, "total_change": total,
+                         "observed_change": b.co2 - a.co2})
     return pd.DataFrame(rows)

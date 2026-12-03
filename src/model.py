@@ -71,10 +71,11 @@ def phev_part_path(years, base_year, f_base, end_year, f_end=None):
     return f_base + (f_end - f_base) * (years - base_year) / (end_year - base_year)
 
 
-def simulate(start, ev_target, comb_target, phev_part, years, base_year, target_year):
+def simulate(start, ev_target, comb_target, phev_part, years, base_year, target_year, co2_phev=None):
     """Year-by-year paths for every draw.
 
     start: base-year values {"ev_share", "co2_comb", "co2_phev"}.
+    co2_phev: optional (len(years),) PHEV CO2 per year; by default it stays at its base-year value.
     ev_target, comb_target: draws (n,) of the EV share and combustion CO2 in target_year.
     phev_part: (len(years),) PHEV part of EV sales per year.
     The EV share follows an S-curve (straight line in logit) through the base value and each draw,
@@ -87,10 +88,6 @@ def simulate(start, ev_target, comb_target, phev_part, years, base_year, target_
     ev = expit(s0 + np.outer(logit(ev_target) - s0, k))
     cc = start["co2_comb"] + np.outer(comb_target - start["co2_comb"], k)
     f = np.broadcast_to(phev_part, ev.shape)
-    cp = np.full(ev.shape, start["co2_phev"])
+    cp = np.broadcast_to(start["co2_phev"] if co2_phev is None else co2_phev, ev.shape).astype(float)
     return {"ev_share": ev, "phev_part": f, "co2_comb": cc, "co2_phev": cp, "co2": mix_co2(ev, f, cp, cc)}
 
-
-def quantiles(x, q=(5, 25, 50, 75, 95), axis=0):
-    """Percentiles of draws along `axis`, as a DataFrame with columns p5, p25, ..."""
-    return pd.DataFrame(np.percentile(x, q, axis=axis).T, columns=[f"p{v}" for v in q])

@@ -6,9 +6,10 @@ import pandas as pd
 import pytest
 import yaml
 
+from src import backtest as bt
 from src import data_processing as dp
 from src import decomposition as dec
-from src import model, scenarios
+from src import model, risk, scenarios, sensitivity
 
 ROOT = Path(__file__).parents[1]
 
@@ -126,3 +127,71 @@ def test_metric_tables(cfg, eea, drv):
     g = metrics.gaps(sims, years, t, "slow", [2030, 2035])
     row = g[(g.year == 2030) & (g.scenario == "slow") & (g.benchmark == "49.5 g/km")].iloc[0]
     assert row.gap_median == pytest.approx(row.co2_median - 49.5)
+
+
+def test_backtest_does_not_see_the_test_years(eea, drv):
+    observed, _ = dp.observed_co2(eea)
+    stream = lambda name: scenarios.stream(1, name)
+    a = bt.backtest(drv, observed, [2021], 2023, 2025, stream, 200)
+    # change what happened in 2024-2025: the predictions must not move
+    drv2, obs2 = drv.copy(), observed.copy()
+    drv2.loc[[2024, 2025], ["ev_share", "co2_comb"]] *= 1.5
+    obs2.loc[obs2.year >= 2024, "co2"] *= 1.5
+    b = bt.backtest(drv2, obs2, [2021], 2023, 2025, stream, 200)
+    assert np.allclose(a.predicted, b.predicted)
+    assert not np.allclose(a.actual, b.actual)
+
+
+def test_sensitivity_variants_move_the_right_way(cfg, drv):
+    t = dp.load_targets(cfg["paths"]["targets"])
+    s = sensitivity.run(cfg, drv, t, [2030], only=["steps"]).set_index("variant")["change_vs_baseline"]
+    assert s["baseline"] == 0
+    assert s["comb_flat"] > 0 > s["comb_double"]
+    assert s["market_largest"] > 0 > s["market_smallest"]
+    assert s["phev_constant"] > 0 and s["phev_real_world"] > 0 and s["phev_new_rules"] > 0
+
+
+def test_combustion_drivers_add_up(eea):
+    d = dec.combustion_drivers(dp.combustion_profile(eea), 2021, 2025)
+    for _, g in d.groupby("split"):
+        assert g.contribution.sum() == pytest.approx(g.total_change.iloc[0])
+        assert g.total_change.iloc[0] == pytest.approx(g.observed_change.iloc[0], abs=0.05)
+
+
+def test_exposure_is_zero_below_target():
+    t = pd.DataFrame({"period_start": [2025, 2030], "period_end": [2029, 2034], "target_gkm": [90.0, 50.0],
+                      "status": ["in force", "in force"]})
+    years = np.arange(2025, 2031)
+    co2 = np.tile([95, 92, 89, 80, 70, 60], (10, 1)).astype(float)   # 2025-27 average 92 -> 2 g/km over
+    e = risk.exposure({"s": {"co2": co2}}, years, t, 1e6, 95, [2025, 2027]).set_index("period")
+    assert e.loc["2025-2027", "eur_bn_median"] == pytest.approx(2 * 95 * 1e6 * 3 / 1e9)
+    assert e.loc["2028", "eur_bn_median"] == 0
+    assert e.loc["2030", "eur_bn_median"] == pytest.approx(10 * 95 * 1e6 / 1e9)
+
+
+def test_phev_steps_path():
+    start = {"co2_phev": 32.0}
+    path = scenarios.co2_phev_path(np.arange(2025, 2030), start, {"co2_phev_steps": {2026: 2.0, 2028: 2.86}})
+    assert np.allclose(path, [32, 64, 64, 32 * 2.86, 32 * 2.86])
+    assert scenarios.co2_phev_path(np.arange(2025, 2030), start, {}) is None
+
+
+def test_exposure_higher_under_new_phev_rules(cfg, drv):
+    t = dp.load_targets(cfg["paths"]["targets"])
+    base, _, years = scenarios.build(cfg, drv, only=["steps"])
+    new, _, _ = scenarios.build(cfg, drv, only=["steps"], variant=cfg["sensitivity"]["variants"]["phev_new_rules"])
+    regs = drv.regs.loc[cfg["years"]["base"]]
+    tot = lambda sims: risk.exposure(sims, years, t, regs, 95, [2025, 2027]).set_index("period").loc["2025-2035 total", "eur_bn_median"]
+    assert tot(new) > tot(base)
+
+
+def test_main_runs_with_a_config_outside_the_repo(tmp_path):
+    import main
+    c = yaml.safe_load((ROOT / "config.yaml").read_text())
+    c["paths"] = {k: str(ROOT / v) for k, v in c["paths"].items()}
+    c["paths"]["results"] = str(tmp_path / "out")
+    c["n_draws"] = 200
+    (tmp_path / "my.yaml").write_text(yaml.safe_dump(c))
+    main.main(["--config", str(tmp_path / "my.yaml")])
+    assert (tmp_path / "out" / "tables" / "co2_paths.csv").exists()
+    assert (tmp_path / "out" / "run_info.json").exists()

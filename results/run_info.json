@@ -1,6 +1,6 @@
 {
-  "run_at": "2026-12-02T13:47:28+00:00",
-  "git_commit": "f494f28f6ad4fa51bf3fb119340b7dcf08c9d394",
+  "run_at": "2026-12-03T10:56:47+00:00",
+  "git_commit": "992555110ca8502db87dda89eb0d2116c8a36fcf",
   "git_dirty": true,
   "python": "3.13.3",
   "packages": {
@@ -11,7 +11,7 @@
     "yaml": "6.0.3"
   },
   "config": "config.yaml",
-  "config_sha256": "bb41f0b67367fd8354fe147b8264fbd096c8bb3fd30fabd74df20f05d5b0ecb3",
+  "config_sha256": "80420c084cbbd3b6b3a2ac25d2f488cfac2de9b8cd5b3d99f2b49096e47ca2bf",
   "seed": 42,
   "n_draws": 5000,
   "inputs_sha256": {
@@ -21,17 +21,28 @@
     "targets": "9c6e4c544b0e11c7fed8d301559bd377b711319161aaeef50eb3efb6cac184a6"
   },
   "outputs": [
+    "figures/fig_backtest.png",
+    "figures/fig_combustion.png",
     "figures/fig_decomposition.png",
+    "figures/fig_decomposition_paper.png",
     "figures/fig_powertrain_shares.png",
+    "figures/fig_sensitivity.png",
     "figures/fig_uncertainty.png",
+    "figures/fig_uncertainty_paper.png",
     "run_info.json",
+    "tables/backtest.csv",
+    "tables/backtest_summary.csv",
     "tables/co2_paths.csv",
+    "tables/combustion_drivers.csv",
+    "tables/combustion_profile.csv",
     "tables/decomposition.csv",
     "tables/drivers_observed.csv",
+    "tables/exposure.csv",
     "tables/gaps.csv",
     "tables/observed_co2.csv",
     "tables/powertrain_shares.csv",
     "tables/required_levers.csv",
-    "tables/scenario_inputs.csv"
+    "tables/scenario_inputs.csv",
+    "tables/sensitivity.csv"
   ]
 }

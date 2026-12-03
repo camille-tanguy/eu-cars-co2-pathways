@@ -20,6 +20,45 @@ paths:
   targets: data/eu/eu_targets.csv
   results: results
 
+# Back-test: fit on each start year..cutoff, predict cutoff+1..years.base.
+# 2021 is the proposition's window (WLTP-only years); 2019 adds the two WLTP years before it.
+backtest:
+  cutoff: 2023
+  train_starts: [2021, 2019]
+
+# One-at-a-time sensitivity: each variant reruns every scenario with one assumption changed.
+#   phev_part: replaces each scenario's phev_part spec
+#   co2_phev_factor: multiplies PHEV CO2. 4.0 = real-world level: real-world fuel use is ~300% above the
+#     old official values (Ploetz et al. 2025, ~1 million cars). Same source as co2_phev_steps below, so the
+#     two cases are consistent. The European Commission's first OBFCM report (March 2024) gives a lower
+#     3.5x for cars registered in 2021; later data show the gap growing.
+#   market: largest / smallest -> one market size instead of the spread (IEA-based EV shares only)
+#   co2_comb_pace: multiplies the combustion-car trend (0 = no further improvement, 2 = twice as fast)
+#   co2_phev_steps: {year: multiplier} of the official PHEV CO2 from that year on. New utility factors
+#     (Commission Regulation (EU) 2023/443) apply to all new registrations from 2026 (Euro 6e-bis) and
+#     2028 (Euro 6e-bis-FCM). Real-world use is ~300% above old official values, ~100% above under the
+#     first step and ~40% under the second (Ploetz et al. 2025, Fraunhofer ISI / Oeko-Institut / ifeu),
+#     so official values become 4/2 = 2.0x and 4/1.4 = 2.86x the 2025 value.
+sensitivity:
+  variants:
+    phev_constant:   {label: "PHEV part of EVs stays at 2025 level (36%)", phev_part: {method: constant}}
+    phev_real_world: {label: "PHEV CO2 at real-world level (4x old test value)", co2_phev_factor: 4.0}
+    market_largest:  {label: "Large market (13.0M): lower EV share", market: largest}
+    market_smallest: {label: "Small market (9.3M): higher EV share", market: smallest}
+    comb_flat:       {label: "Combustion cars stop improving", co2_comb_pace: 0}
+    comb_double:     {label: "Combustion cars improve twice as fast", co2_comb_pace: 2}
+    phev_new_rules:  {label: "Official PHEV CO2 rises with new test rules (2026, 2028)", co2_phev_steps: {2026: 2.0, 2028: 2.86}}
+
+# Indicative exposure: EUR 95 per g/km above target per car (Regulation 2019/631, Art. 8),
+# market treated as one pool, base-year registrations every year, 2025-2027 averaged (Regulation 2025/1214).
+risk:
+  premium_eur_per_gkm: 95
+  averaging: [2025, 2027]
+
+# Sensitivity variants whose required levers and exposure are reported next to the baseline,
+# so results that depend on how PHEVs are counted are given both ways.
+also_report: [phev_new_rules]
+
 # Combustion-car CO2 (petrol, diesel, LPG, CNG... and regular hybrids) is the same in every scenario:
 # linear trend over history_start..base with its prediction interval.
 # PHEV CO2 stays at its base-year value.

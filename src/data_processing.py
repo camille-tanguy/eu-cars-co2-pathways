@@ -106,3 +106,25 @@ def target_value(targets, year, status="in force"):
     t = targets[targets.status.str.startswith(status)
                 & (targets.period_start <= year) & (targets.period_end >= year)]
     return t.target_gkm.item() if len(t) else np.nan
+
+
+def combustion_profile(eea):
+    """Combustion cars (ICE + regular hybrids) per year: CO2, mass, power, CO2 per 100 kg, hybrid share.
+
+    Also CO2 of ICE-only and hybrid cars. Regular hybrids are only flagged from 2019.
+    """
+    cols = ["regs", "n_wltp", "sum_wltp", "n_mass", "sum_mass", "n_power", "sum_power"]
+    comb = eea[eea.group == "COMB"]
+    g = comb.groupby("year")[cols].sum()
+    by_pt = comb.groupby(["year", "powertrain"])[cols].sum()
+    out = pd.DataFrame({
+        "co2": _wavg(g, "wltp"),
+        "mass_kg": _wavg(g, "mass"),
+        "power_kw": _wavg(g, "power"),
+        "hev_share": by_pt.regs.unstack().get("HEV", 0) / g.regs,
+        "co2_ice": _wavg(by_pt, "wltp").unstack()["ICE"],
+        "co2_hev": _wavg(by_pt, "wltp").unstack().get("HEV"),
+    })
+    out["co2_per_100kg"] = out.co2 / out.mass_kg * 100
+    out.index = out.index.astype(int)
+    return out.rename_axis("year")

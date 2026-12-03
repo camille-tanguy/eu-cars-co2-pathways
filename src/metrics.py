@@ -1,4 +1,4 @@
-"""The project's metric tables (proposition M1-M3): CO2 paths, powertrain shares, gaps to targets and scenarios."""
+"""Metric tables: CO2 paths, powertrain shares, gaps to targets and between scenarios."""
 import numpy as np
 import pandas as pd
 
@@ -8,7 +8,7 @@ Q = [5, 25, 50, 75, 95]
 
 
 def co2_paths(drv, sims, years, start_year):
-    """M1. Average CO2 of new cars per year: observed from start_year, then percentiles per scenario."""
+    """Average CO2 of new cars per year: observed from start_year, then percentiles per scenario."""
     obs = drv.loc[start_year:, ["co2_avg"]].rename(columns={"co2_avg": "observed"}).reset_index()
     rows = [obs.assign(scenario="observed")]
     for key, sim in sims.items():
@@ -18,7 +18,7 @@ def co2_paths(drv, sims, years, start_year):
 
 
 def powertrain_shares(pt, sims, years, start_year):
-    """M2. Sales share per powertrain: observed (BEV, PHEV, HEV, ICE, and COMB = HEV + ICE), then projected.
+    """Sales share per powertrain: observed (BEV, PHEV, HEV, ICE, and COMB = HEV + ICE), then projected.
 
     Projections have three groups: BEV = s(1-f), PHEV = s*f, COMB = 1-s. `p50` is computed at the median EV
     share so the three add up to 1; p5/p95 come from the draws.
@@ -39,7 +39,7 @@ def powertrain_shares(pt, sims, years, start_year):
 
 
 def gaps(sims, years, targets, reference, to_years):
-    """M3. Gaps in each horizon year (positive = above the benchmark, i.e. more CO2).
+    """Gaps in each horizon year (positive = above the benchmark, i.e. more CO2).
 
     Every scenario vs the EU target in force and the proposal; the reference scenario (current trend) vs
     every other scenario, paired draw by draw. p_meet = share of draws at or below a target.
