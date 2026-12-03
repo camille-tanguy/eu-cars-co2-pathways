@@ -34,7 +34,11 @@ backtest:
 #     3.5x for cars registered in 2021; later data show the gap growing.
 #   market: largest / smallest -> one market size instead of the spread (IEA-based EV shares only)
 #   co2_comb_pace: multiplies the combustion-car trend (0 = no further improvement, 2 = twice as fast)
-#   co2_phev_steps: {year: multiplier} of the official PHEV CO2 from that year on. New utility factors
+#   co2_phev_steps: {year: multiplier} applied to official PHEV CO2.
+#     These are inferred illustrative multipliers, NOT utility factors in EU law.
+#   phev_80km_share: stipulated 0..1 share eligible for November 2026 DRAFT
+#     80 km exemption; the EEA aggregate cannot establish this share.
+#   New utility factors
 #     (Commission Regulation (EU) 2023/443) apply to all new registrations from 2026 (Euro 6e-bis) and
 #     2028 (Euro 6e-bis-FCM). Real-world use is ~300% above old official values, ~100% above under the
 #     first step and ~40% under the second (Ploetz et al. 2025, Fraunhofer ISI / Oeko-Institut / ifeu),
@@ -47,7 +51,12 @@ sensitivity:
     market_smallest: {label: "Small market (9.3M): higher EV share", market: smallest}
     comb_flat:       {label: "Combustion cars stop improving", co2_comb_pace: 0}
     comb_double:     {label: "Combustion cars improve twice as fast", co2_comb_pace: 2}
-    phev_new_rules:  {label: "Official PHEV CO2 rises with new test rules (2026, 2028)", co2_phev_steps: {2026: 2.0, 2028: 2.86}}
+    phev_new_rules:  {label: "Illustrative blanket PHEV emissions multipliers (not legally exact)", co2_phev_steps: {2026: 2.0, 2028: 2.86}}
+    # Commission 28 Nov 2026 draft (not yet enacted): >/=80 km electric-range
+    # PHEVs could retain 2025 utility factors until 2030. These eligibility
+    # shares are illustrations, NOT data-driven estimates from aggregated EEA.
+    phev_freeze_half: {label: "Draft PHEV freeze, assume 50% eligible (illustration)", co2_phev_steps: {2026: 2.0, 2028: 2.86}, phev_80km_share: 0.5}
+    phev_freeze_all:  {label: "Draft PHEV freeze, assume 100% eligible (upper bound)", co2_phev_steps: {2026: 2.0, 2028: 2.86}, phev_80km_share: 1.0}
 
 # Indicative exposure: EUR 95 per g/km above target per car (Regulation 2019/631, Art. 8),
 # market treated as one pool, base-year registrations every year, 2025-2027 averaged (Regulation 2025/1214).
