@@ -39,6 +39,11 @@ def load_results():
         values[key + "_meet"] = float(row["p_meet"]) * 100
     new = select(sensitivity, year=2030, scenario="steps", variant="phev_new_rules")
     values["new_meet"] = float(new["p_meet_in_force"]) * 100
+    for variant, key in [("baseline", "base"), ("phev_new_rules", "blanket"),
+                         ("phev_freeze_half", "half"), ("phev_freeze_all", "all")]:
+        for yr in (2028, 2029, 2030):
+            row = select(sensitivity, year=yr, scenario="steps", variant=variant)
+            values[f"{key}_{yr}"] = float(row["median"])
     observed = [r for r in decomp if r["comparison"] == "observed"
                 and r["from_year"] == "2021" and r["to_year"] == "2025"
                 and r["lever"] == "electrification"]
@@ -111,6 +116,13 @@ def panel(slide, x, y, w, h, title, body, accent=TEAL):
     textbox(slide, title, x + .38, y + .24, w - .6, .52, 20, NAVY, True)
     textbox(slide, body, x + .28, y + .88, w - .55, h - 1.0, 17, DARK)
 
+def stat_bar(slide, label, value, x, y, width, max_value=100, accent=TEAL):
+    """Native PowerPoint bars: readable on a projection screen and editable."""
+    textbox(slide, label, x, y, width * .59, .46, 19, NAVY, True)
+    rect(slide, x + width*.60, y+.1, width*.30, .30, RGBColor(225, 233, 235), True)
+    rect(slide, x + width*.60, y+.1, width*.30*max(0,min(value/max_value,1)), .30, accent, True)
+    textbox(slide, f"{value:.0f}%", x + width*.91, y-.01, width*.09, .55, 19, NAVY, True)
+
 def figure(slide, filename, x, y, w, h):
     path = FIG / filename
     if not path.exists():
@@ -168,15 +180,19 @@ textbox(s,"Caution: 2030 EV shares are reconstructed/assumed, not probability fo
 
 # Slide 6
 s=frame("What explains the CO₂ decline?",6,"Exact Shapley decomposition of the powertrain-mix accounting identity")
-figure(s,"fig_decomposition_paper.png",.65,1.6,8.4,4.95)
-panel(s,9.3,1.65,3.35,4.67,"Electrification",f"Observed 2021–25: ≈{RESULTS['observed_elec']:.0f}% of the CO₂ drop.\n\nSTEPS 2025–30: ≈{RESULTS['steps_elec']:.0f}%.\n\nAttribution within the model ≠ causal policy effect.")
+panel(s,.7,1.73,11.9,4.52,"Shapley attribution", "Contribution of electrification to the change in average CO₂:")
+stat_bar(s,"Observed 2021–2025",RESULTS["observed_elec"],1.15,3.08,10.65)
+stat_bar(s,"STEPS 2025–2030",RESULTS["steps_elec"],1.15,4.08,10.65,accent=ORANGE)
+textbox(s,"Remaining contributions: cleaner combustion and plug-in hybrids.",1.17,5.25,10.7,.45,18,GREY)
 textbox(s,"Model: CO₂ = EV share × PHEV fraction × PHEV CO₂ + combustion share × combustion CO₂",.79,6.53,11.8,.45,15,GREY)
 
 # Slide 7
 s=frame("Uncertainty can reverse the conclusion",7,"Audit the assumptions—not only the central estimate")
-figure(s,"fig_sensitivity.png",.55,1.52,8.45,4.98)
-panel(s,9.23,1.62,3.43,4.7,"PHEV test sensitivity",f"STEPS in 2030:\nBaseline: ≈{RESULTS['steps_meet']:.0f}% of draws meet the target.\nBlanket multiplier: ≈{RESULTS['new_meet']:.0f}%.\n\nNov 2026 draft 80 km exemption: eligibility unknown.")
-textbox(s,"The Commission's November 2026 proposal is a draft; our 50% / 100% eligibility cases are illustrative.",.73,6.56,12,.35,14,GREY)
+panel(s,.70,1.61,5.80,3.02,"2025 PHEV test values",f"2030 STEPS: {RESULTS['base_2030']:.1f} g/km\n{RESULTS['steps_meet']:.0f}% of simulated draws meet 49.5 g/km",TEAL)
+panel(s,6.76,1.61,5.82,3.02,"Illustrative blanket multiplier",f"2030 STEPS: {RESULTS['blanket_2030']:.1f} g/km\n{RESULTS['new_meet']:.0f}% of simulated draws meet 49.5 g/km",ORANGE)
+textbox(s,"2029 PHEV draft exemption: effect lasts only through 2029",.84,4.93,11.6,.47,21,NAVY,True)
+textbox(s,f"No exemption: {RESULTS['blanket_2029']:.1f}  |  50% eligible: {RESULTS['half_2029']:.1f}  |  100% eligible: {RESULTS['all_2029']:.1f} g/km",.90,5.56,11.5,.51,18,TEAL,True)
+textbox(s,"Illustrative eligibility fractions—not measured fleet shares. All cases converge again in 2030.",.83,6.42,11.6,.42,15,GREY)
 
 # Slide 8
 s=frame("Climate Data Scientist: the value delivered",8,"A workflow decision-makers can rerun and challenge")
