@@ -1,0 +1,42 @@
+name: Reproducibility checks
+on:
+  push:
+    branches: [audit-corrections-2026-12-03]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run existing and audit regression tests
+        run: python -m pytest -q
+      - name: Reproduce tables and figures from tracked inputs
+        run: python main.py
+      - name: Verify essential outputs exist
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          required = ['results/tables/gaps.csv',
+                      'results/tables/decomposition.csv',
+                      'results/tables/sensitivity.csv',
+                      'results/figures/fig_uncertainty.png',
+                      'results/run_info.json']
+          for file in required:
+              path = Path(file)
+              assert path.is_file() and path.stat().st_size > 0, file
+          print('Essential outputs generated successfully')
+          PY
+      - name: Upload reproduced analytical outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: reproduced-results
+          path: results/
+          retention-days: 7
