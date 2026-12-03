@@ -8,7 +8,7 @@ The 5-page paper is in [`paper/main.pdf`](paper/main.pdf); this README has the f
 
 ## Short answer
 
-At the 2021–2025 pace, new EU cars average about **86 g/km in 2030**, 36 g/km above the 49.5 g/km target. Under the IEA's Stated Policies they land at **48 g/km** (61% chance of meeting it), but at about 56 g/km (9% chance) once the new official test rules for plug-in hybrids apply. Under Current Policies they land at **24 g/km**. Almost all of the gap has to be closed by electrification. Closing it with combustion cars alone would require them to cut CO₂ at least 9 times faster than they have since 2021, and most of their recent progress came from regular hybrids, not cleaner petrol or diesel engines.
+At the 2021–2025 pace, new EU cars average about **86 g/km in 2030**, 36 g/km above the 49.5 g/km target. Under the IEA's Stated Policies they land at **48 g/km** (61% of model draws meeting it), but at about 56 g/km (9% of model draws) under an illustrative blanket multiplier for plug-in hybrids. Under Current Policies they land at **24 g/km**. Almost all of the gap has to be closed by electrification. Closing it with combustion cars alone would require them to cut CO₂ at least 9 times faster than they have since 2021, and most of their recent progress came from regular hybrids, not cleaner petrol or diesel engines.
 
 ## Quick start
 
@@ -17,7 +17,7 @@ Python 3.12 or later (the pinned SciPy needs it).
 ```bash
 pip install -r requirements.txt
 python main.py                   # about 2 seconds: writes every table and figure to results/
-pytest                           # 21 checks on the data, the model and the outputs
+python -m pytest -q              # core and additional audit regression checks
 ```
 
 Options:
@@ -27,6 +27,14 @@ python main.py --refresh-data    # download the EEA and IEA data again first (in
 python main.py --scenario steps  # run only some scenarios, written to results/partial/ (repeat the flag for several)
 python main.py --config my.yaml  # run with another set of assumptions
 ```
+
+To generate the mandatory eight-slide business presentation, run:
+```bash
+python presentation/build_slides.py
+```
+The file `presentation/eu_cars_business.pptx` contains figures and slide numbers derived from regenerated CSV results. GitHub Actions also rebuilds and checks the five-page paper from LaTeX, and commits validated deliverables **only on the audit branch**. Read `AUDIT_CHANGELOG.md` for the precise scope and remaining assumptions.
+
+**Interpretation:** Simulated target-meeting percentages are conditional on model inputs, not calibrated compliance probabilities. The `phev_new_rules` multiplier is an illustrative approximation, not the statutory utility factor. The late-November 2026 draft exemption for qualifying PHEVs is not enacted; our assumed 50% and 100% fleet-eligibility cases only affect 2026–2029, with explicit 2028/2029 sensitivity outputs. Neither fraction is estimated from the available data.
 
 Results are deterministic: the same config and data give the same numbers. Each run writes `results/run_info.json` with the git commit, seed, package versions and a hash of every input file, so any result can be traced back to what produced it.
 
