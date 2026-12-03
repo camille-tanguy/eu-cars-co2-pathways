@@ -7,6 +7,7 @@ Run AFTER python main.py:
 The PPTX is generated (not hand-edited) to keep graphics and figures traceable.
 """
 from pathlib import Path
+import csv
 from pptx import Presentation
 from pptx.util import Inches, Pt
 from pptx.dml.color import RGBColor
@@ -16,6 +17,43 @@ from pptx.enum.shapes import MSO_SHAPE
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "presentation" / "eu_cars_business.pptx"
 FIG = ROOT / "results" / "figures"
+
+def load_results():
+    """Load displayed numbers from regenerated model tables, never hardcode them."""
+    tables = ROOT / "results" / "tables"
+    with (tables / "gaps.csv").open(newline="", encoding="utf-8") as handle:
+        gaps = list(csv.DictReader(handle))
+    with (tables / "sensitivity.csv").open(newline="", encoding="utf-8") as handle:
+        sensitivity = list(csv.DictReader(handle))
+    with (tables / "decomposition.csv").open(newline="", encoding="utf-8") as handle:
+        decomp = list(csv.DictReader(handle))
+    def select(rows, **filters):
+        match = [r for r in rows if all(r.get(k) == str(v) for k, v in filters.items())]
+        if len(match) != 1:
+            raise ValueError(f"Expected one model result for {filters}, got {len(match)}")
+        return match[0]
+    values = {}
+    for key in ("slow", "steps", "cps"):
+        row = select(gaps, year=2030, scenario=key, benchmark_type="EU target in force")
+        values[key] = float(row["co2_median"])
+        values[key + "_meet"] = float(row["p_meet"]) * 100
+    new = select(sensitivity, year=2030, scenario="steps", variant="phev_new_rules")
+    values["new_meet"] = float(new["p_meet_in_force"]) * 100
+    observed = [r for r in decomp if r["comparison"] == "observed"
+                and r["from_year"] == "2021" and r["to_year"] == "2025"
+                and r["lever"] == "electrification"]
+    if len(observed) != 2:
+        raise ValueError("Missing 2021–2025 electrification decomposition")
+    values["observed_elec"] = sum(float(r["share_of_change"]) for r in observed) * 100
+    projected = [r for r in decomp if r["comparison"] == "projected"
+                 and r["scenario"] == "steps" and r["from_year"] == "2025"
+                 and r["to_year"] == "2030" and r["lever"] == "electrification"]
+    if len(projected) != 2:
+        raise ValueError("Missing STEPS electrification decomposition")
+    values["steps_elec"] = sum(float(r["share_of_change"]) for r in projected) * 100
+    return values
+
+RESULTS = load_results()
 NAVY = RGBColor(9, 43, 62)
 TEAL = RGBColor(0, 101, 105)
 WHITE = RGBColor(255, 255, 255)
@@ -125,19 +163,19 @@ textbox(s,"Modular src/ code  |  Fixed seed  |  Tests  |  Reusable configuration
 # Slide 5
 s=frame("2030 projections: policy pathways matter",5,"Forecasts are conditional simulations, not calibrated compliance probabilities")
 figure(s,"fig_uncertainty_paper.png",.62,1.58,8.4,4.95)
-panel(s,9.3,1.72,3.35,4.62,"2030 medians","Slow: 85.5 g/km\nSTEPS: 48.0 g/km\nCPS: 23.7 g/km\n\nEU target: 49.5 g/km")
+panel(s,9.3,1.72,3.35,4.62,"2030 medians",f"Slow: {RESULTS['slow']:.1f} g/km\nSTEPS: {RESULTS['steps']:.1f} g/km\nCPS: {RESULTS['cps']:.1f} g/km\n\nEU target: 49.5 g/km")
 textbox(s,"Caution: 2030 EV shares are reconstructed/assumed, not probability forecasts supplied by the IEA.",.85,6.58,11.8,.4,14,GREY)
 
 # Slide 6
 s=frame("What explains the CO₂ decline?",6,"Exact Shapley decomposition of the powertrain-mix accounting identity")
 figure(s,"fig_decomposition_paper.png",.65,1.6,8.4,4.95)
-panel(s,9.3,1.65,3.35,4.67,"Electrification","Observed 2021–25: ≈72% of the CO₂ drop.\n\nSTEPS 2025–30: ≈94%.\n\nAttribution within the model ≠ causal policy effect.")
+panel(s,9.3,1.65,3.35,4.67,"Electrification",f"Observed 2021–25: ≈{RESULTS['observed_elec']:.0f}% of the CO₂ drop.\n\nSTEPS 2025–30: ≈{RESULTS['steps_elec']:.0f}%.\n\nAttribution within the model ≠ causal policy effect.")
 textbox(s,"Model: CO₂ = EV share × PHEV fraction × PHEV CO₂ + combustion share × combustion CO₂",.79,6.53,11.8,.45,15,GREY)
 
 # Slide 7
 s=frame("Uncertainty can reverse the conclusion",7,"Audit the assumptions—not only the central estimate")
 figure(s,"fig_sensitivity.png",.55,1.52,8.45,4.98)
-panel(s,9.23,1.62,3.43,4.7,"PHEV test sensitivity","STEPS in 2030:\nBaseline: ≈61% of draws meet the target.\nBlanket multiplier: ≈9%.\n\nNov 2026 draft 80 km exemption: eligibility unknown.")
+panel(s,9.23,1.62,3.43,4.7,"PHEV test sensitivity",f"STEPS in 2030:\nBaseline: ≈{RESULTS['steps_meet']:.0f}% of draws meet the target.\nBlanket multiplier: ≈{RESULTS['new_meet']:.0f}%.\n\nNov 2026 draft 80 km exemption: eligibility unknown.")
 textbox(s,"The Commission's November 2026 proposal is a draft; our 50% / 100% eligibility cases are illustrative.",.73,6.56,12,.35,14,GREY)
 
 # Slide 8
