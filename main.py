@@ -126,7 +126,11 @@ def main(argv=None):
                        lambda name: scenarios.stream(cfg["seed"], name), cfg["n_draws"])
 
     # 6. sensitivity, combustion-car drivers, indicative exposure
-    sens = sensitivity.run(cfg, drv, targets, horizons, only=args.scenario)
+    # Include the 2028–2029 window: a proposed PHEV exemption expires at
+    # the end of 2029 and therefore has no direct 2030 effect in this model.
+    sensitivity_years = sorted(set(horizons + [year for year in (2028, 2029)
+                                              if y["base"] <= year <= y["end"]]))
+    sens = sensitivity.run(cfg, drv, targets, sensitivity_years, only=args.scenario)
     profile = dp.combustion_profile(eea)
     comb_drivers = dec.combustion_drivers(profile, y["history_start"], y["base"])
     r = cfg["risk"]
