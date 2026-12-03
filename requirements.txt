@@ -2,6 +2,8 @@ numpy==2.2.6
 pandas==2.3.3
 scipy==1.18.1
 matplotlib==3.10.3
+pyparsing==3.2.5  # Matplotlib 3.10.x compatibility; 3.3 emits deprecated font parser APIs
 pyyaml==6.0.3
 requests>=2.31   # only for --refresh-data
 pytest>=8
+python-pptx==1.0.2  # required to reproduce business presentation
