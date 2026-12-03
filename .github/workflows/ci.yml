@@ -46,8 +46,10 @@ jobs:
           assert len(deck.slides) == 8
           texts = [' '.join(shape.text for shape in slide.shapes if shape.has_text_frame) for slide in deck.slides]
           assert all(text.strip() for text in texts), 'An empty slide exists'
-          for slide_idx in (4, 5, 6):
-              assert any(shape.shape_type == 13 for shape in deck.slides[slide_idx].shapes), f'Slide {slide_idx+1}: missing figure'
+          assert any(shape.shape_type == 13 for shape in deck.slides[4].shapes), 'Forecast slide missing figure'
+          assert any(shape.shape_type == 1 for shape in deck.slides[5].shapes), 'Decomposition slide missing editable bars'
+          assert '2029 PHEV draft' in texts[6], 'Draft sensitivity context missing'
+          assert '50% eligible' in texts[6], 'Scenario sensitivity missing'
           print("Validated 8-slide deck with nonempty text and embedded figures")
           PY
       - name: Compile the scientific paper from source
@@ -66,12 +68,27 @@ jobs:
           assert 1 <= count <= 5, f'Professor permits max 5 pages, found {count}'
           assert sum(len((page.extract_text() or '').strip()) for page in reader.pages) > 4000
           PY
+      - name: Prepare Overleaf-uploadable standalone source ZIP
+        run: |
+          mkdir -p /tmp/overleaf-project/figures submission
+          cp paper/main.tex /tmp/overleaf-project/main.tex
+          cp results/figures/*.png /tmp/overleaf-project/figures/
+          (cd /tmp/overleaf-project && zip -q -r "$GITHUB_WORKSPACE/submission/overleaf_source.zip" main.tex figures/)
+          python - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('submission/overleaf_source.zip') as archive:
+              names = archive.namelist()
+              assert 'main.tex' in names
+              assert any(name.endswith('fig_uncertainty_paper.png') for name in names)
+              assert any(name.endswith('fig_decomposition_paper.png') for name in names)
+          print('Standalone Overleaf source ZIP verified')
+          PY
       - name: Commit verified generated deliverables to this branch only
         if: github.ref == 'refs/heads/audit-corrections-2026-12-03'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add results/ paper/main.pdf presentation/eu_cars_business.pptx
+          git add results/ paper/main.pdf presentation/eu_cars_business.pptx submission/overleaf_source.zip
           if ! git diff --cached --quiet; then
             git commit -m "Rebuild verified analytical outputs, paper and presentation [skip ci]"
             # The branch may have advanced while this run was building.
@@ -82,6 +99,12 @@ jobs:
           else
             echo "All generated deliverables already match branch contents"
           fi
+      - name: Upload Overleaf source
+        uses: actions/upload-artifact@v6
+        with:
+          name: overleaf-source
+          path: submission/overleaf_source.zip
+          retention-days: 30
       - name: Upload scientific paper
         uses: actions/upload-artifact@v6
         with:
