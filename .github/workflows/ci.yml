@@ -21,6 +21,11 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Run full test suite (warnings visible)
         run: python -m pytest -q -ra
+      - name: Probe upstream data APIs without changing tracked data
+        id: upstream
+        continue-on-error: true
+        run: |
+          python data/check_live_sources.py --timeout 20
       - name: Reproduce tables and figures from tracked inputs
         run: python main.py
       - name: Verify essential outputs exist
@@ -74,6 +79,7 @@ jobs:
           cp paper/main.tex /tmp/overleaf-project/main.tex
           cp results/figures/*.png /tmp/overleaf-project/figures/
           (cd /tmp/overleaf-project && zip -q -r "$GITHUB_WORKSPACE/submission/overleaf_source.zip" main.tex figures/)
+          (cd /tmp/overleaf-project && pdflatex -interaction=nonstopmode -halt-on-error main.tex > /tmp/overleaf-proof.log) || { tail -60 /tmp/overleaf-proof.log; exit 1; }
           python - <<'PY'
           import zipfile
           with zipfile.ZipFile('submission/overleaf_source.zip') as archive:
