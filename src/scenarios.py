@@ -39,6 +39,8 @@ def ev_share_draws(spec, drv, cfg, rng):
         src = f"IEA GEVO 2026: {vol:g}M EU EV sales in {y['target']} / EEA market size"
     elif spec["method"] == "scurve":
         k = (y["target"] - y["base"]) / (y["end"] - y["base"])
+        if not 0 < spec["share_end"] < 1:
+            raise ValueError("S-curve end share must be strictly between zero and one")
         mode = model.expit(model.logit(base) + k * (model.logit(spec["share_end"]) - model.logit(base)))
         vol = mode * m_base
         lo, hi = vol / m_max, min(vol / m_min, 1)
@@ -50,6 +52,9 @@ def ev_share_draws(spec, drv, cfg, rng):
         point = min(vol / m, 1)
         return np.full(n, point), {"distribution": f"fixed {point:.3f} ({spec['market']} market)",
                                    "mode": point, "source": src}
+    if not (np.isfinite([lo, mode, hi]).all() and 0 <= lo <= mode <= hi <= 1):
+        raise ValueError(f"Invalid EV share distribution: min={lo}, mode={mode}, max={hi}. "
+                         "Check market size, EV volume and scenario assumptions.")
     return rng.triangular(lo, mode, hi, n), {"distribution": f"Triangular({lo:.3f}, {mode:.3f}, {hi:.3f})",
                                              "mode": mode, "source": src}
 
@@ -63,13 +68,28 @@ def phev_part_end(spec, iea_phev_part):
 
 
 def co2_phev_path(years, start, variant):
-    """PHEV CO2 per year: base-year value, multiplied from each year in `co2_phev_steps` on (None if unchanged)."""
+    """Illustrative PHEV emission multipliers, NOT statutory utility factors.
+
+    `phev_80km_share` is a stipulated eligible share for the *draft* November 2026
+    exemption through 2029, not an estimate from EEA aggregate data.
+    """
     steps = variant.get("co2_phev_steps")
+    exempt = variant.get("phev_80km_share")
+    if exempt is not None and not 0 <= exempt <= 1:
+        raise ValueError("phev_80km_share must be between zero and one")
+    if exempt is not None and not steps:
+        raise ValueError("phev_80km_share requires co2_phev_steps")
     if not steps:
         return None
-    mult = np.ones(len(years))
-    for year, m in sorted(steps.items()):
-        mult[np.asarray(years) >= int(year)] = m
+    years = np.asarray(years)
+    mult = np.ones(len(years), dtype=float)
+    for year, factor in sorted(steps.items()):
+        if factor <= 0 or not np.isfinite(factor):
+            raise ValueError("PHEV emission multipliers must be positive finite values")
+        mult[years >= int(year)] = factor
+    if exempt is not None:
+        mask = (years >= 2026) & (years < 2030)
+        mult[mask] = 1 + (1 - exempt) * (mult[mask] - 1)
     return start["co2_phev"] * mult
 
 
@@ -83,6 +103,14 @@ def build(cfg, drv, only=None, variant=None):
     """
     y, seed, n = cfg["years"], cfg["seed"], cfg["n_draws"]
     v = variant or {}
+    if not (y["history_start"] <= y["base"] < y["target"] < y["end"]):
+        raise ValueError("Require history_start <= base < target < end")
+    if n < 1:
+        raise ValueError("n_draws must be at least one")
+    if only:
+        unknown = set(only) - set(cfg["scenarios"])
+        if unknown:
+            raise ValueError(f"Unknown scenario(s): {sorted(unknown)}")
     years = np.arange(y["base"], y["end"] + 1)
     start = drv.loc[y["base"], ["ev_share", "co2_comb", "co2_phev", "phev_part"]].to_dict()
     start["co2_phev"] *= v.get("co2_phev_factor", 1)
