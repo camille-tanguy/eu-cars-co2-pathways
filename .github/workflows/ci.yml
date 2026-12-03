@@ -4,12 +4,12 @@ on:
     branches: [audit-corrections-2026-12-03]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
@@ -47,6 +47,11 @@ jobs:
               assert any(shape.shape_type == 13 for shape in deck.slides[slide_idx].shapes), f'Slide {slide_idx+1}: missing figure'
           print("Validated 8-slide deck with nonempty text and embedded figures")
           PY
+      - name: Compile the scientific paper from source
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq texlive-latex-extra texlive-fonts-recommended
+          (cd paper && pdflatex -interaction=nonstopmode -halt-on-error main.tex > /tmp/tex-pass1.log && pdflatex -interaction=nonstopmode -halt-on-error main.tex > /tmp/tex-pass2.log) || { tail -100 /tmp/tex-pass1.log; tail -100 /tmp/tex-pass2.log; exit 1; }
       - name: Inspect scientific paper length and parsability
         run: |
           python -m pip install pypdf==6.5.0
@@ -58,14 +63,32 @@ jobs:
           assert 1 <= count <= 5, f'Professor permits max 5 pages, found {count}'
           assert sum(len((page.extract_text() or '').strip()) for page in reader.pages) > 4000
           PY
+      - name: Commit verified generated deliverables to this branch only
+        if: github.ref == 'refs/heads/audit-corrections-2026-12-03'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results/ paper/main.pdf presentation/eu_cars_business.pptx
+          if ! git diff --cached --quiet; then
+            git commit -m "Rebuild verified analytical outputs, paper and presentation [skip ci]"
+            git push origin HEAD:refs/heads/audit-corrections-2026-12-03
+          else
+            echo "All generated deliverables already match branch contents"
+          fi
+      - name: Upload scientific paper
+        uses: actions/upload-artifact@v6
+        with:
+          name: scientific-paper
+          path: paper/main.pdf
+          retention-days: 30
       - name: Upload business presentation
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: business-presentation
           path: presentation/eu_cars_business.pptx
           retention-days: 30
       - name: Upload reproduced analytical outputs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: reproduced-results
           path: results/
