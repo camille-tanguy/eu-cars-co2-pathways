@@ -71,6 +71,10 @@ jobs:
           git add results/ paper/main.pdf presentation/eu_cars_business.pptx
           if ! git diff --cached --quiet; then
             git commit -m "Rebuild verified analytical outputs, paper and presentation [skip ci]"
+            # The branch may have advanced while this run was building.
+            # Rebase only the generated-artifact commit; never force-push.
+            git fetch origin audit-corrections-2026-12-03
+            git rebase origin/audit-corrections-2026-12-03
             git push origin HEAD:refs/heads/audit-corrections-2026-12-03
           else
             echo "All generated deliverables already match branch contents"
