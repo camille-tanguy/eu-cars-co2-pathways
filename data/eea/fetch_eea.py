@@ -13,6 +13,8 @@ Run once:  python data/eea/fetch_eea.py
 """
 import sys
 import time
+import os
+import tempfile
 from pathlib import Path
 
 import pandas as pd
@@ -50,21 +52,24 @@ GROUP BY c.Year, c.MS, c.Ft, c.Fm
 """
 
 
-def run(query, page_size=5000):
+def run(query, page_size=5000, session=None, retries=3, pause=10):
+    """Fetch paginated EEA SQL records, rejecting HTTP and malformed responses."""
+    http = session if session is not None else requests
     rows, page = [], 1
     while True:
-        for attempt in range(3):
+        for attempt in range(retries):
             try:
-                r = requests.post(URL, data={"query": query, "p": page, "nrOfHits": page_size}, timeout=900)
+                r = http.post(URL, data={"query": query, "p": page, "nrOfHits": page_size}, timeout=90)
+                r.raise_for_status()
                 body = r.json()
-            except requests.exceptions.JSONDecodeError:   # a web page instead of data, e.g. during maintenance
-                body = f"HTTP {r.status_code}, no data returned"
-            except requests.RequestException as e:        # no connection or timeout
-                body = str(e)
-            if isinstance(body, dict) and "results" in body:
+                if not (isinstance(body, dict) and isinstance(body.get("results"), list)):
+                    raise ValueError(f"EEA returned malformed JSON: {str(body)[:180]}")
                 break
-            print("  retrying:", str(body)[:200])
-            time.sleep(10)
+            except (requests.RequestException, ValueError) as e:
+                body = str(e)
+                if attempt < retries - 1:
+                    print("  retrying:", body[:200])
+                    time.sleep(pause)
         else:
             sys.exit(f"The EEA data service did not answer ({str(body)[:200]}). Try again later; "
                      f"{OUT.name} was not changed and main.py still runs without --refresh-data.")
@@ -85,6 +90,17 @@ if __name__ == "__main__":
         print(f"{year}: {len(df):>5} groups, {df.regs.sum():>12,.0f} registrations ({time.time() - t0:.0f}s)")
         frames.append(df)
     out = pd.concat(frames, ignore_index=True)
+    if out.empty or set(out.year.astype(int)) != set(SOURCES):
+        raise ValueError("EEA refresh incomplete: missing annual data; original input preserved")
+    if (pd.to_numeric(out.regs, errors="coerce").isna() | (pd.to_numeric(out.regs, errors="coerce") < 0)).any():
+        raise ValueError("EEA refresh contains invalid registration counts")
     OUT.parent.mkdir(exist_ok=True)
-    out.to_csv(OUT, index=False)
+    fd, temp_path = tempfile.mkstemp(prefix=".eea-refresh-", suffix=".csv", dir=OUT.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+            out.to_csv(handle, index=False)
+        os.replace(temp_path, OUT)
+    finally:
+        if os.path.exists(temp_path):
+            os.unlink(temp_path)
     print("saved", OUT, out.shape)
