@@ -31,6 +31,16 @@ def fit_predict(train, horizon, model="linear", level=0.90):
     model="loglinear" fits log(value) and exponentiates. Returns year, mean, lo, hi, plus se (the standard
     error of a new observation) and df, so callers can draw from the same interval.
     """
+    if model not in ("linear", "loglinear"):
+        raise ValueError(f"Unknown model: {model}")
+    if not 0 < level < 1:
+        raise ValueError("Prediction level must be between zero and one")
+    if not isinstance(horizon, (int, np.integer)) or horizon < 1:
+        raise ValueError("Horizon must be a positive integer")
+    if len(train) < 3 or train.year.duplicated().any():
+        raise ValueError("OLS trend needs at least 3 observations with unique years")
+    if not np.isfinite(train[["year", "value"]].to_numpy(dtype=float)).all():
+        raise ValueError("OLS trend cannot contain missing or non-finite observations")
     y = train.value.to_numpy(float)
     if model == "loglinear":
         if (y <= 0).any():
@@ -58,7 +68,7 @@ def fit_predict(train, horizon, model="linear", level=0.90):
 
 def trend_draws(series, year, rng, n):
     """n draws of `series` (indexed by year) in `year`: linear trend + Student-t prediction interval."""
-    train = pd.DataFrame({"year": series.index, "value": series.values})
+    train = pd.DataFrame({"year": series.index, "value": series.values}).sort_values("year")
     f = fit_predict(train, year - int(train.year.max()), "linear").iloc[-1]
     return f["mean"] + f["se"] * rng.standard_t(f["df"], n), f
 
