@@ -11,6 +11,7 @@ Sources (DISCODATA, database CO2Emission, schema `latest`):
 
 Run once:  python data/eea/fetch_eea.py
 """
+import sys
 import time
 from pathlib import Path
 
@@ -53,14 +54,20 @@ def run(query, page_size=5000):
     rows, page = [], 1
     while True:
         for attempt in range(3):
-            r = requests.post(URL, data={"query": query, "p": page, "nrOfHits": page_size}, timeout=900)
-            body = r.json()
-            if "results" in body:
+            try:
+                r = requests.post(URL, data={"query": query, "p": page, "nrOfHits": page_size}, timeout=900)
+                body = r.json()
+            except requests.exceptions.JSONDecodeError:   # a web page instead of data, e.g. during maintenance
+                body = f"HTTP {r.status_code}, no data returned"
+            except requests.RequestException as e:        # no connection or timeout
+                body = str(e)
+            if isinstance(body, dict) and "results" in body:
                 break
-            print("  retrying:", body)
+            print("  retrying:", str(body)[:200])
             time.sleep(10)
         else:
-            raise RuntimeError(body)
+            sys.exit(f"The EEA data service did not answer ({str(body)[:200]}). Try again later; "
+                     f"{OUT.name} was not changed and main.py still runs without --refresh-data.")
         rows += body["results"]
         if len(body["results"]) < page_size:
             return rows

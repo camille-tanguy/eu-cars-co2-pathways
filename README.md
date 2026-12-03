@@ -280,4 +280,4 @@ The analysis runs from public data to every number above with one command, recor
 
 ## Origin
 
-The model was first built in the Lab 5 notebook (`labs/lab5/lab5.ipynb`, 21 October 2026). The pipeline reproduces its numbers exactly when given the same random draws. Its own run differs only by Monte Carlo noise (STEPS 2030: 48.0 g/km in both, 60% vs 61% chance of meeting the target), because each input now has its own random stream. Scenario colours were also changed to a colour-blind-safe palette.
+The model was first built in the Lab 5 notebook (`labs/lab5/lab5.ipynb`, 21 October 2026). The pipeline reproduces its numbers exactly when given the same random draws. Its own run differs only by Monte Carlo noise (STEPS 2030: 48.0 g/km in both, 60% vs 61% chance of meeting the target), because each input now has its own random stream.

@@ -85,8 +85,9 @@ def main(argv=None):
 
     if args.refresh_data:
         for script in FETCH_SCRIPTS:
-            print(f"refreshing data: {script}")
-            subprocess.run([sys.executable, str(ROOT / script)], check=True)
+            print(f"refreshing data: {script}", flush=True)
+            if subprocess.run([sys.executable, str(ROOT / script)]).returncode != 0:
+                sys.exit(f"stopped: {script} failed (see above)")
 
     # 1. ingestion and cleaning
     eea = dp.load_eea(cfg["paths"]["eea"], cfg["eu27"])
