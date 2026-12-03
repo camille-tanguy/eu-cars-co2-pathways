@@ -1,8 +1,8 @@
 {
-  "run_at": "2026-12-03T10:56:47+00:00",
-  "git_commit": "992555110ca8502db87dda89eb0d2116c8a36fcf",
+  "run_at": "2026-12-03T12:49:07+00:00",
+  "git_commit": "1ce00e624ef5e89cad4bec2176cb93433e676706",
   "git_dirty": true,
-  "python": "3.13.3",
+  "python": "3.13.18",
   "packages": {
     "numpy": "2.2.6",
     "pandas": "2.3.3",
@@ -11,7 +11,7 @@
     "yaml": "6.0.3"
   },
   "config": "config.yaml",
-  "config_sha256": "80420c084cbbd3b6b3a2ac25d2f488cfac2de9b8cd5b3d99f2b49096e47ca2bf",
+  "config_sha256": "ef78c9341c8abc841b355e067e1d11a09218c7b53d5d3f17f3063f1cf2969afc",
   "seed": 42,
   "n_draws": 5000,
   "inputs_sha256": {
